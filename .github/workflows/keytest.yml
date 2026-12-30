@@ -1,0 +1,46 @@
+name: Build key matrix firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/keytest/**'
+      - '.github/workflows/keytest.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out firmware
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib ninja-build
+
+      - name: Get Pico SDK
+        run: |
+          git clone --branch 2.2.0 --depth 1 https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+          echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
+
+      - name: Build Feather RP2350 firmware
+        run: |
+          cmake -S firmware/keytest -B build/keytest -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/keytest
+          test -s build/keytest/rpn_mx39_keytest.uf2
+
+      - name: Upload UF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpn-mx39-keytest-uf2
+          path: build/keytest/rpn_mx39_keytest.uf2
+          if-no-files-found: error
