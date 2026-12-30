@@ -83,7 +83,10 @@ static const struct { char character; uint8_t rows[7]; } glyphs[] = {
     {'E',{31,16,16,30,16,16,31}}, {'G',{14,17,16,23,17,17,15}},
     {'I',{14,4,4,4,4,4,14}}, {'M',{17,27,21,21,17,17,17}},
     {'N',{17,25,21,19,17,17,17}}, {'O',{14,17,17,17,17,17,14}},
-    {'R',{30,17,17,30,20,18,17}}, {'V',{17,17,17,17,17,10,4}}
+    {'R',{30,17,17,30,20,18,17}}, {'V',{17,17,17,17,17,10,4}},
+    {'B',{30,17,17,30,17,17,30}}, {'T',{31,4,4,4,4,4,4}},
+    {'X',{17,17,10,4,10,17,17}}, {'Y',{17,17,10,4,4,4,4}},
+    {'Z',{31,1,2,4,8,16,31}}
 };
 
 static void draw_text(const char *text, uint x, uint y, uint scale)
@@ -112,13 +115,47 @@ static void draw_text(const char *text, uint x, uint y, uint scale)
     }
 }
 
-void oled_show(const char *value, const char *status)
+static void draw_right(const char *text, uint y, uint scale, uint minimum_x)
+{
+    size_t length = strlen(text);
+    if (length == 0) {
+        return;
+    }
+    size_t available = WIDTH - 6 - minimum_x;
+    while (scale > 1 && (6 * length - 1) * scale > available) {
+        --scale;
+    }
+    size_t width = (6 * length - 1) * scale;
+    if (width <= available) {
+        draw_text(text, WIDTH - 6 - width, y, scale);
+    }
+}
+
+void oled_show(const char *x, const char *y, const char *status, const char *error)
 {
     memset(frame, 0, sizeof frame);
-    size_t length = strlen(value);
-    uint scale = length > 20 ? 1 : length > 13 ? 2 : 3;
-    uint width = (6 * length - 1) * scale;
-    draw_text(value, WIDTH - 6 - width, 24, scale);
-    draw_text(status, 6, 7, 2);
+    draw_right(status, 3, 1, 6);
+    uint x_scale = strlen(x) > 13 ? 2 : 3;
+    draw_right(x, 12 + (34 - 7 * x_scale) / 2, x_scale, 6);
+
+    if (*error) {
+        draw_text(error, 6, 48, 2);
+    } else {
+        draw_text("Y", 6, 48, 2);
+        draw_right(y, 48, 2, 24);
+    }
+    flush();
+}
+
+void oled_show_stack(const char *x, const char *y, const char *z, const char *t)
+{
+    memset(frame, 0, sizeof frame);
+    const char *labels[] = {"X", "Y", "Z", "T"};
+    const char *values[] = {x, y, z, t};
+    for (uint row = 0; row < 4; ++row) {
+        uint top = row * 16 + 1;
+        draw_text(labels[row], 6, top, 2);
+        draw_right(values[row], top, 2, 24);
+    }
     flush();
 }
