@@ -1,4 +1,4 @@
-name: Build key matrix firmware
+name: Build MX39 firmware
 
 on:
   workflow_dispatch:
@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'firmware/keytest/**'
+      - 'firmware/calculator/**'
+      - 'firmware/rpn/**'
       - '.github/workflows/keytest.yml'
 
 permissions:
@@ -20,6 +22,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Test RPN core on PC
+        run: |
+          cc -std=c11 -Wall -Wextra -Wpedantic -Werror firmware/rpn/rpn.c firmware/rpn/test_rpn.c -lm -o "$RUNNER_TEMP/rpn-test"
+          "$RUNNER_TEMP/rpn-test"
 
       - name: Install ARM toolchain
         run: |
@@ -38,9 +45,16 @@ jobs:
           cmake --build build/keytest
           test -s build/keytest/rpn_mx39_keytest.uf2
 
-      - name: Upload UF2
+      - name: Upload diagnostic UF2
         uses: actions/upload-artifact@v4
         with:
           name: rpn-mx39-keytest-uf2
           path: build/keytest/rpn_mx39_keytest.uf2
+          if-no-files-found: error
+
+      - name: Upload calculator UF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpn-mx39-calculator-uf2
+          path: build/keytest/rpn_mx39_calculator.uf2
           if-no-files-found: error

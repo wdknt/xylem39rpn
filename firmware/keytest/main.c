@@ -5,6 +5,10 @@
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
 
+#ifdef MX39_CALCULATOR
+#include "calculator.h"
+#endif
+
 enum { ROWS = 5, COLS = 8, SETTLE_US = 100, SCAN_MS = 2, DEBOUNCE_MS = 12 };
 
 static const uint row_gpio[ROWS] = {26, 27, 28, 29, 24};
@@ -79,6 +83,14 @@ static void report_changes(const bool samples[ROWS][COLS], uint64_t now)
             state->stable = pressed;
             const char *event = pressed ? "DOWN" : "UP";
             const key_info_t *key = &keymap[row][col];
+#ifdef MX39_CALCULATOR
+            if (pressed && key->label) {
+                calculator_key(key->label);
+            }
+            if (!stdio_usb_connected()) {
+                continue;
+            }
+#endif
             if (key->label) {
                 printf("%s  %s  %s  R%u/C%u  %s %s\n", event, key->label,
                        key->position, row, col, key->switch_ref, key->diode_ref);
@@ -94,6 +106,15 @@ int main(void)
     stdio_init_all();
     matrix_init();
 
+#ifdef MX39_CALCULATOR
+    calculator_init();
+    for (;;) {
+        bool samples[ROWS][COLS];
+        matrix_read(samples);
+        report_changes(samples, time_us_64());
+        sleep_ms(SCAN_MS);
+    }
+#else
     for (;;) {
         while (!stdio_usb_connected()) {
             sleep_ms(50);
@@ -114,4 +135,5 @@ int main(void)
             sleep_ms(SCAN_MS);
         }
     }
+#endif
 }
